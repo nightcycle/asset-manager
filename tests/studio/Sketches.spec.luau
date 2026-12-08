@@ -147,31 +147,50 @@ return function(): number
 	sky.SkyboxBk, sky.SkyboxDn, sky.SkyboxFt = "rbxassetid://1", "rbxassetid://2", "rbxassetid://3"
 	sky.SkyboxLf, sky.SkyboxRt, sky.SkyboxUp = "rbxassetid://4", "rbxassetid://5", "rbxassetid://6"
 	local box = Environment.SkyBox(sky)
+	local textures = { Bk = 1, Dn = 2, Ft = 3, Lf = 4, Rt = 5, Up = 6 }
 	local walls: { [string]: BasePart } = {}
 	for _, wall in box:GetChildren() do
 		local decal = wall:FindFirstChildOfClass("Decal")
 		if wall:IsA("BasePart") and decal then
-			walls[decal.Texture] = wall
+			walls[wall.Name] = wall
+			check(
+				decal.Texture == `rbxassetid://{textures[wall.Name]}`,
+				`Sky wall {wall.Name} has another face's texture`
+			)
 			check(decal.Face == Enum.NormalId.Front, "Sky face is not on the inward side")
 			check(wall.CFrame.LookVector:Dot(-wall.CFrame.Position.Unit) > 0.99, "Sky wall does not face the centre")
+			-- The inner surface is the one that carries the texture; adjacent ones share an edge.
+			local inner = wall.CFrame.Position + wall.CFrame.LookVector * wall.Size.Z / 2
+			local spare = wall.Size.X / 2 - inner.Magnitude
+			check(spare >= 0 and spare < 0.05, "Sky walls leave a gap or stretch past their edges")
 		end
 	end
-	check(
-		walls["rbxassetid://3"].CFrame.Position.Z < 0 and walls["rbxassetid://1"].CFrame.Position.Z > 0,
-		"Front/back swapped"
-	)
-	check(
-		walls["rbxassetid://4"].CFrame.Position.X < 0 and walls["rbxassetid://5"].CFrame.Position.X > 0,
-		"Left/right swapped"
-	)
-	check(
-		walls["rbxassetid://6"].CFrame.Position.Y > 0 and walls["rbxassetid://2"].CFrame.Position.Y < 0,
-		"Up/down swapped"
-	)
-	check(
-		walls["rbxassetid://6"].CFrame.UpVector.Z > 0.99 and walls["rbxassetid://2"].CFrame.UpVector.Z < -0.99,
-		"Up and Dn do not adjoin the front face"
-	)
+	-- How the faces join, measured by matching the edges of the engine's default sky textures
+	-- (sky512_*): the face past each texture's top edge and past its right edge, seen from inside.
+	local joins: { [string]: { top: string, right: string } } = {
+		Ft = { top = "Up", right = "Lf" },
+		Lf = { top = "Up", right = "Bk" },
+		Bk = { top = "Up", right = "Rt" },
+		Rt = { top = "Up", right = "Ft" },
+		Up = { top = "Lf", right = "Ft" },
+		Dn = { top = "Rt", right = "Ft" },
+	}
+	for name, join in joins do
+		local wall = walls[name]
+		assert(wall, `Sky wall {name} is missing`)
+		-- A viewer at the centre looks along the wall's direction. A Front-face decal is upright
+		-- along the wall's up axis and is not mirrored, so its right is the viewer's right.
+		local outward = wall.CFrame.Position.Unit
+		local top = wall.CFrame.UpVector
+		local right = outward:Cross(top)
+		check(top:Dot(walls[join.top].CFrame.Position.Unit) > 0.99, `Top of sky face {name} does not meet {join.top}`)
+		check(
+			right:Dot(walls[join.right].CFrame.Position.Unit) > 0.99,
+			`Right of sky face {name} does not meet {join.right}`
+		)
+	end
+	check(walls.Up.CFrame.Position.Y > 0 and walls.Dn.CFrame.Position.Y < 0, "Up/down swapped")
+	check(walls.Rt.CFrame.Position.X > 0 and walls.Lf.CFrame.Position.X < 0, "Left/right are not on the X axis")
 	local correction = Instance.new("ColorCorrectionEffect")
 	local orange = Color3.fromRGB(230, 120, 40)
 	local same = Environment.Correct(orange, correction)

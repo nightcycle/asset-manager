@@ -13,28 +13,35 @@ local function off(enabled: boolean): string
 	return if enabled then "" else " · off"
 end
 
-type Face = { texture: string, direction: Vector3, up: Vector3 }
--- Six inward-facing walls in the standard cross layout: Up and Dn adjoin Ft.
+type Face = { name: string, texture: string, direction: Vector3, up: Vector3 }
+-- Six inward-facing walls, placed as the engine places the sky faces. Seen from inside and
+-- not mirrored, turning right from Ft shows Lf, then Bk, then Rt. The top of the Up texture
+-- is toward Lf and the top of the Dn texture is toward Rt; the right of both is toward Ft.
+-- These joins were measured on the engine's default sky textures.
 function Environment.SkyBox(sky: Sky): Model
 	local model = Instance.new("Model")
 	model.Name = "SkyBox"
-	local reach = 50
+	local reach, thickness, overlap = 50, 0.2, 0.02
 	local faces: { Face } = {
-		{ texture = sky.SkyboxFt, direction = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
-		{ texture = sky.SkyboxBk, direction = Vector3.new(0, 0, 1), up = Vector3.new(0, 1, 0) },
-		{ texture = sky.SkyboxLf, direction = Vector3.new(-1, 0, 0), up = Vector3.new(0, 1, 0) },
-		{ texture = sky.SkyboxRt, direction = Vector3.new(1, 0, 0), up = Vector3.new(0, 1, 0) },
-		{ texture = sky.SkyboxUp, direction = Vector3.new(0, 1, 0), up = Vector3.new(0, 0, 1) },
-		{ texture = sky.SkyboxDn, direction = Vector3.new(0, -1, 0), up = Vector3.new(0, 0, -1) },
+		{ name = "Ft", texture = sky.SkyboxFt, direction = Vector3.new(0, 0, 1), up = Vector3.new(0, 1, 0) },
+		{ name = "Bk", texture = sky.SkyboxBk, direction = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
+		{ name = "Lf", texture = sky.SkyboxLf, direction = Vector3.new(-1, 0, 0), up = Vector3.new(0, 1, 0) },
+		{ name = "Rt", texture = sky.SkyboxRt, direction = Vector3.new(1, 0, 0), up = Vector3.new(0, 1, 0) },
+		{ name = "Up", texture = sky.SkyboxUp, direction = Vector3.new(0, 1, 0), up = Vector3.new(-1, 0, 0) },
+		{ name = "Dn", texture = sky.SkyboxDn, direction = Vector3.new(0, -1, 0), up = Vector3.new(1, 0, 0) },
 	}
 	for _, face in faces do
-		-- The wall looks at the centre, so its Front face is the one seen from inside.
+		-- The wall looks at the centre, so its Front face is the one seen from inside: a
+		-- decal there is upright along the wall's up axis and is not mirrored.
+		-- The inner surface is at the reach, so adjacent textures meet at the corners. Each
+		-- wall is a hair wider than the box, so rounding cannot open a gap between two walls.
 		local wall = Gizmo.Box(
 			model,
-			Gizmo.Facing(face.direction * reach, -face.direction, face.up),
-			Vector3.new(reach * 2, reach * 2, 0.2),
+			Gizmo.Facing(face.direction * (reach + thickness / 2), -face.direction, face.up),
+			Vector3.new(reach * 2 + overlap, reach * 2 + overlap, thickness),
 			Color3.new(1, 1, 1)
 		)
+		wall.Name = face.name
 		local decal = Instance.new("Decal")
 		decal.Face = Enum.NormalId.Front
 		decal.Texture = face.texture
@@ -42,7 +49,6 @@ function Environment.SkyBox(sky: Sky): Model
 	end
 	return model
 end
--- A look-around view from the centre of the skybox.
 function Environment.MountSky(context: Types.PreviewContext)
 	local sky = context.source
 	assert(sky:IsA("Sky"), "Expected Sky")
