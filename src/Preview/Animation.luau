@@ -11,15 +11,9 @@ local Animation = {}
 function Animation.Mount(context: Types.PreviewContext)
 	context.report("Loading animation poses…", "loading")
 	local source = context.source
-	local clip: Instance
-	if source:IsA("AnimationClip") or source:IsA("Keyframe") or source:IsA("Pose") then
-		local clone = source:Clone()
-		assert(clone, "Animation clip is not Archivable")
-		clip = clone
-	else
-		assert(source:IsA("Animation") and source.AnimationId ~= "", "Set an AnimationId to preview this animation")
-		clip = game:GetService("AnimationClipProvider"):GetAnimationClipAsync(source.AnimationId)
-	end
+	local clip = Sampler.Acquire(source, function(id: string): Instance
+		return game:GetService("AnimationClipProvider"):GetAnimationClipAsync(id)
+	end)
 	context.onCleanup(function()
 		clip:Destroy()
 	end)

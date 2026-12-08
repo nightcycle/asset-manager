@@ -47,6 +47,22 @@ function Sampler.Interpolate(keys: { Key }, time: number): CFrame
 	end
 	return CFrame.identity:Lerp(a.pose:Lerp(b.pose, alpha), math.clamp(a.weight + (b.weight - a.weight) * alpha, 0, 1))
 end
+-- Returns a copy of the clip to sample, which the caller owns and destroys.
+-- `fetch` loads the clip of an AnimationId. AnimationClipProvider returns the same cached
+-- instance for every request, so that instance must stay intact: destroying it would leave
+-- an empty clip for each later preview of the animation in the same Studio session.
+function Sampler.Acquire(source: Instance, fetch: (string) -> Instance): Instance
+	local original: Instance
+	if source:IsA("AnimationClip") or source:IsA("Keyframe") or source:IsA("Pose") then
+		original = source
+	else
+		assert(source:IsA("Animation") and source.AnimationId ~= "", "Set an AnimationId to preview this animation")
+		original = fetch(source.AnimationId)
+	end
+	local copy = original:Clone()
+	assert(copy, "Animation clip is not Archivable")
+	return copy
+end
 function Sampler.Compile(clip: Instance): Clip
 	local length = 0
 	local channels: { [string]: (number) -> CFrame } = {}

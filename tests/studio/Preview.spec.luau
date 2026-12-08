@@ -161,6 +161,30 @@ return function(): number
 		"Sampler did not hold channel endpoints"
 	)
 	check(Sampler.Time(2.5, 2) == 0.5 and Sampler.Time(10, 0) == 0, "Animation looping or zero-length sampling failed")
+	-- The clip provider returns one cached instance for every request. Previewing an
+	-- Animation twice must find its poses both times.
+	local cached = sequence:Clone()
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://1"
+	local requests = 0
+	local function fetch(id: string): Instance
+		requests += 1
+		check(id == "rbxassetid://1", "Animation clip was requested with another ID")
+		return cached
+	end
+	for _ = 1, 2 do
+		local owned = Sampler.Acquire(animation, fetch)
+		check(owned ~= cached, "Animation preview took ownership of the provider's cached clip")
+		check(#Sampler.Compile(owned).nodes == #clip.nodes, "Animation lost its pose channels on a repeat preview")
+		owned:Destroy()
+	end
+	check(requests == 2 and #cached:GetChildren() == #sequence:GetChildren(), "Cached animation clip was emptied")
+	local ownedSequence = Sampler.Acquire(sequence, fetch)
+	check(ownedSequence ~= sequence and requests == 2, "A selected clip was not copied, or was fetched")
+	ownedSequence:Destroy()
+	check(#sequence:GetChildren() > 0, "Previewing a clip emptied the selected clip")
+	animation.AnimationId = ""
+	check(not pcall(Sampler.Acquire, animation, fetch), "An Animation without an ID was accepted")
 	local keys: { Sampler.Key } = {
 		{
 			time = 0,
