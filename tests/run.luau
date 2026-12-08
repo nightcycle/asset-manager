@@ -45,6 +45,8 @@ loadModule = function(module)
 		NumberRange = roblox.NumberRange,
 		NumberSequence = roblox.NumberSequence,
 		ColorSequence = roblox.ColorSequence,
+		BrickColor = roblox.BrickColor,
+		Ray = roblox.Ray,
 		task = task,
 	}
 	local result = luau.load(
@@ -60,6 +62,19 @@ local runPreview = loadModule(modules.Tests["Preview.spec"])
 print(`Passed {runPreview()} preview assertions`)
 local runRibbons = loadModule(modules.Tests["Ribbons.spec"])
 print(`Passed {runRibbons()} ribbon assertions`)
+local runSketches = loadModule(modules.Tests["Sketches.spec"])
+print(`Passed {runSketches()} diagram preview assertions`)
+-- Diagram previews skip a glyph they cannot find, so a misspelt name would fail silently.
+local glyphs = luau.load(
+	fs.readFile("Packages/_Index/nightcycle_material-icons@1.0.3/material-icons/src/Default_48_2.luau"),
+	{ environment = { Vector2 = roblox.Vector2 }, injectGlobals = true, debugName = "MaterialIcons" }
+)()
+local iconNames = loadModule(modules.Source.Preview.Draw).Icons
+assert(#iconNames > 0, "Diagram previews list no icons")
+for _, name in iconNames do
+	assert(glyphs[name], `Diagram preview icon is not in the icon package: {name}`)
+end
+print(`Verified {#iconNames} diagram preview icons`)
 
 -- CoreGui cannot be constructed with Instance.new in Studio. Exercise its actual
 -- class and nested hierarchy using Lune's isolated deserialized DataModel.
@@ -84,8 +99,38 @@ local rows, scopedCount = database.Query({ scope = "game/CoreGui/OrganizerExclud
 assert(#rows == 0 and scopedCount == 0, "Explicit CoreGui scope was not excluded")
 assert(not pcall(database.Resolve, "game/CoreGui/OrganizerExcludedFixture/Child"), "Resolved excluded CoreGui child")
 assert(not pcall(database.Describe, hiddenChild), "Described excluded CoreGui child")
+-- Previewer still shows a CoreGui selection; only its private preview data stays hidden.
+local previewSelection = loadModule(modules.Source.Preview.Selection)
+local hierarchy = loadModule(modules.Source.Shared.Hierarchy)
+local corePart = roblox.Instance.new("Part")
+corePart.Name, corePart.Parent = "PreviewableCorePart", hiddenChild
+local coreSources, coreContainers = previewSelection.Expand({ hidden })
+assert(
+	#coreSources == 1 and coreSources[1] == corePart and #coreContainers == 2,
+	"Previewer did not expand a CoreGui selection"
+)
+assert(
+	hierarchy.IsExcluded(corePart) and not hierarchy.IsInternal(corePart),
+	"CoreGui content was treated as private preview data"
+)
+hiddenChild:SetAttribute("_AssetToolsPreview", true)
+assert(
+	hierarchy.IsInternal(corePart) and #previewSelection.Expand({ hidden, corePart }) == 0,
+	"Private preview data inside CoreGui leaked into Previewer"
+)
+local widgetStartup = loadModule(modules.Source.Shared.WidgetStartup)
+assert(
+	not widgetStartup.Create(false, true, false)
+		and widgetStartup.Create(true, true, false)
+		and widgetStartup.Create(nil, true, false),
+	"A closed widget was created at startup, or an open or unknown one was not"
+)
+assert(
+	not widgetStartup.Create(true, false, false) and widgetStartup.Create(false, false, true),
+	"Play-test widgets must wait for a click; the demo place opens its widgets"
+)
 hidden:Destroy()
-print("Verified CoreGui subtree exclusions and protected direct access")
+print("Verified CoreGui subtree exclusions, CoreGui previews, and widget startup rules")
 
 local workspace = place:GetService("Workspace")
 local serviceAsset = roblox.Instance.new("Part")

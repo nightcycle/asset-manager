@@ -57,6 +57,15 @@ export type PreviewContext = {
 	report: (string, PreviewStatusKind?) -> (),
 	onCleanup: (() -> ()) -> (),
 	isAlive: () -> boolean,
+	-- How many links were followed to reach this source; bounds reference chains.
+	depth: number?,
 }
-export type Renderer = { id: string, label: string, supports: (Instance) -> boolean, mount: (PreviewContext) -> () }
+export type Renderer = {
+	id: string,
+	label: string,
+	supports: (Instance) -> boolean,
+	mount: (PreviewContext) -> (),
+	-- Shown only when selected directly, never when its container is expanded.
+	direct: boolean?,
+}
 return {}

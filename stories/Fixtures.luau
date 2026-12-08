@@ -40,7 +40,8 @@ function Fixtures.new(): Fixture
 	emitter.Size = NumberSequence.new(0.7, 0)
 	emitter.Parent = assets
 	table.insert(selection, emitter)
-	local fallback = Instance.new("StringValue")
+	-- A class with no visual preview: it gets the details card.
+	local fallback = Instance.new("PathfindingModifier")
 	fallback.Name = "UnsupportedClass"
 	fallback.Parent = assets
 	table.insert(selection, fallback)
@@ -54,10 +55,10 @@ function Fixtures.new(): Fixture
 	emptyConfiguration.Name, emptyConfiguration.Parent = "Hidden empty configuration", emptyFolder
 	local codeOnly = Instance.new("Folder")
 	codeOnly.Name, codeOnly.Parent = "Hidden code and metadata folder", assets
-	local module, metadata = Instance.new("ModuleScript"), Instance.new("StringValue")
+	local module, metadata = Instance.new("ModuleScript"), Instance.new("RemoteEvent")
 	module.Parent, metadata.Parent = codeOnly, codeOnly
 	local unsupportedAsset = Instance.new("Fire")
-	unsupportedAsset.Name, unsupportedAsset.Parent = "Fire (missing preview)", assets
+	unsupportedAsset.Name, unsupportedAsset.Parent = "Fire (legacy effect)", assets
 	for index, container in { collections :: Instance, variants :: Instance } do
 		local clone = selection[index]:Clone()
 		assert(clone)

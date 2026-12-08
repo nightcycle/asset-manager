@@ -406,7 +406,7 @@ return function(): number
 	local material = Instance.new("MaterialVariant")
 	material.Name, material.BaseMaterial, material.MaterialPattern =
 		"Original", Enum.Material.Grass, Enum.MaterialPattern.Organic
-	local sphere = Surface.Variant(material, "UniquePreview", private)
+	local sphere = Surface.Variant(material, "UniquePreview", private) :: Part
 	check(
 		sphere.Shape == Enum.PartType.Ball
 			and sphere.Material == Enum.Material.Grass
@@ -414,7 +414,7 @@ return function(): number
 		"Organic material did not render on its own sphere variant"
 	)
 	material.MaterialPattern = Enum.MaterialPattern.Regular
-	local cube = Surface.Variant(material, "SecondPreview", private)
+	local cube = Surface.Variant(material, "SecondPreview", private) :: Part
 	check(
 		cube.Shape == Enum.PartType.Block and material.Name == "Original" and material.Parent == nil,
 		"Regular material was not a cube or modified the source"
@@ -425,8 +425,26 @@ return function(): number
 		Hierarchy.IsExcluded(variant) and #Selection.Expand({ private }) == 0,
 		"Temporary preview materials leaked into asset selection"
 	)
+	-- With a sample mesh, both patterns use it, enlarged to show two texture tiles.
+	local teapot = Instance.new("MeshPart")
+	teapot.Size = Vector3.new(5.038, 2.488, 3.081)
+	material.StudsPerTile = 10
+	local sample = Surface.Variant(material, "ThirdPreview", private, teapot)
+	check(
+		sample == teapot
+			and sample.Material == Enum.Material.Grass
+			and sample.MaterialVariant == "ThirdPreview"
+			and math.abs(sample.Size.X - 20) < 0.01
+			and math.abs(sample.Size.Y / sample.Size.X - 2.488 / 5.038) < 0.001,
+		"Material sample mesh was not used, or was not scaled uniformly to two tiles"
+	)
+	check(
+		Surface.MaterialScale(0.5) == 1 and Surface.MaterialScale(1000) == 16 and Surface.MaterialScale(0 / 0) == 1,
+		"Material sample scale left its bounds"
+	)
 	sphere:Destroy()
 	cube:Destroy()
+	teapot:Destroy()
 	private:Destroy()
 	material:Destroy()
 	local mesh = Instance.new("MeshPart")

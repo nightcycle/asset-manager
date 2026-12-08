@@ -42,7 +42,7 @@ return function(props: Props): React.ReactElement
 	local source = props.source
 	local renderer = Registry.Resolve(source)
 	local minimal = props.minimal or renderer.id == "sound"
-	local missing = renderer.id == "fallback" or status.kind == "error"
+	local missing = status.kind == "error"
 	local active: boolean = playing and (not source:IsA("Sound") or props.options.audioEnabled ~= false)
 	local background = if props.options.background == "Dark"
 		then Color3.fromRGB(28, 30, 34)

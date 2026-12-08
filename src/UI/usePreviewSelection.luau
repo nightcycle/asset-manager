@@ -13,7 +13,7 @@ return function(selected: { Instance }): { Instance }
 		local alive, pending = true, false
 		local connections: { RBXScriptConnection } = {}
 		local function changed(child: Instance)
-			if pending or Hierarchy.IsExcluded(child) then
+			if pending or Hierarchy.IsInternal(child) then
 				return
 			end
 			pending = true

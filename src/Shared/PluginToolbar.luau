@@ -20,6 +20,8 @@ function PluginToolbar.Register(
 		shared = Instance.new("ObjectValue")
 		shared.Name, shared.Archivable, shared.Parent = name, false, coreGui
 	end
+	-- Plugin bookkeeping, not an asset: keep it out of a CoreGui preview.
+	shared:SetAttribute("_AssetToolsPreview", true)
 	local alive, active = true, false
 	local button: PluginToolbarButton? = nil
 	local buttonConnection: RBXScriptConnection? = nil

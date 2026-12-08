@@ -17,21 +17,29 @@ function Selection.Expand(selected: { Instance }): ({ Instance }, { Instance })
 	end
 	while #stack > 0 do
 		local instance = table.remove(stack) :: Instance
-		if visited[instance] or Hierarchy.IsExcluded(instance) then
+		if visited[instance] then
 			continue
 		end
 		visited[instance] = true
-		if Hierarchy.IsFolder(instance) then
-			table.insert(containers, instance)
-			local children = instance:GetChildren()
-			for index = #children, 1, -1 do
-				table.insert(stack, children[index])
+		-- CoreGui selections are previewable, but Roblox-locked instances there reject
+		-- every read. One of them must not blank the rest of the selection.
+		pcall(function(): string?
+			if Hierarchy.IsInternal(instance) then
+				return nil
 			end
-		elseif direct[instance] or Registry.Resolve(instance).id ~= "fallback" then
-			-- Preserve explicit selections even when their container was visited first.
-			-- Expanded children need a visual renderer; details-only tiles add noise.
-			table.insert(sources, instance)
-		end
+			if Hierarchy.IsFolder(instance) then
+				table.insert(containers, instance)
+				local children = instance:GetChildren()
+				for index = #children, 1, -1 do
+					table.insert(stack, children[index])
+				end
+			elseif direct[instance] or Registry.Expands(instance) then
+				-- Preserve explicit selections even when their container was visited first.
+				-- Expanded children need a visual renderer; details-only tiles and code add noise.
+				table.insert(sources, instance)
+			end
+			return nil
+		end)
 	end
 	return sources, containers
 end

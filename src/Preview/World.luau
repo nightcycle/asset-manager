@@ -22,6 +22,135 @@ function World.Sanitize(root: Instance)
 	end
 end
 
+-- Left-button drag for a preview surface. Returns its disconnect function.
+-- A dock widget reports pointer movement and the button release only to the object under
+-- the pointer, so a drag that leaves the tile would stall or never end. While the button
+-- is down, the widget's own pointer position is polled and a window-sized capture
+-- surface receives the release.
+function World.Drag(target: GuiObject, moved: (Vector2) -> ()): () -> ()
+	local connections: { RBXScriptConnection } = {}
+	local session: { RBXScriptConnection } = {}
+	local capture: Frame? = nil
+	local pointer: InputObject? = nil
+	local window: PluginGui? = nil
+	local active, outside = false, false
+	local last = Vector2.zero
+	local function position(): Vector2?
+		local gui = window
+		if gui then
+			local ok, relative = pcall(function(): Vector2
+				return gui:GetRelativeMousePosition()
+			end)
+			if ok then
+				return relative
+			end
+		end
+		local input = pointer
+		return if input then Vector2.new(input.Position.X, input.Position.Y) else nil
+	end
+	local function stop()
+		active = false
+		for _, connection in session do
+			connection:Disconnect()
+		end
+		table.clear(session)
+		if capture then
+			capture:Destroy()
+			capture = nil
+		end
+	end
+	local function step()
+		local current = position()
+		if not current then
+			return
+		end
+		local gui = window
+		if gui then
+			local size = gui.AbsoluteSize
+			local beyond = current.X < 0 or current.Y < 0 or current.X > size.X or current.Y > size.Y
+			-- A release outside the window is never reported. Ending the drag when the
+			-- pointer returns keeps the camera from following a pointer with no button down.
+			if outside and not beyond then
+				stop()
+				return
+			end
+			outside = beyond
+		end
+		local delta = current - last
+		last = current
+		if delta.X ~= 0 or delta.Y ~= 0 then
+			moved(delta)
+		end
+	end
+	local function track(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			pointer = input
+		end
+	end
+	local function start(input: InputObject)
+		stop()
+		window = target:FindFirstAncestorWhichIsA("PluginGui")
+		active, outside = true, false
+		last = position() or Vector2.new(input.Position.X, input.Position.Y)
+		local layer = target:FindFirstAncestorWhichIsA("LayerCollector")
+		if layer then
+			local surface = Instance.new("Frame")
+			surface.Name = "_AssetToolsDragCapture"
+			surface.Size = UDim2.fromScale(1, 1)
+			surface.BackgroundTransparency = 1
+			surface.Active = true
+			surface.ZIndex = 10000
+			surface.Parent = layer
+			capture = surface
+			table.insert(session, surface.InputChanged:Connect(track))
+			table.insert(
+				session,
+				surface.InputBegan:Connect(function(began: InputObject)
+					track(began)
+					-- A new press while a drag is active means its release was missed.
+					if began.UserInputType == Enum.UserInputType.MouseButton1 then
+						stop()
+					end
+				end)
+			)
+			table.insert(
+				session,
+				surface.InputEnded:Connect(function(ended: InputObject)
+					if ended.UserInputType == Enum.UserInputType.MouseButton1 then
+						stop()
+					end
+				end)
+			)
+		end
+		table.insert(session, RunService.Heartbeat:Connect(step))
+	end
+	table.insert(
+		connections,
+		target.InputBegan:Connect(function(input: InputObject)
+			track(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				start(input)
+			end
+		end)
+	)
+	table.insert(connections, target.InputChanged:Connect(track))
+	table.insert(
+		connections,
+		target.InputEnded:Connect(function(input: InputObject)
+			if active and input.UserInputType == Enum.UserInputType.MouseButton1 then
+				stop()
+			end
+		end)
+	)
+	return function()
+		stop()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		table.clear(connections)
+	end
+end
+
 function World.Mount(context: Types.PreviewContext, model: Model, framePoints: { Vector3 }?): ViewportFrame
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Size = UDim2.fromScale(1, 1)
@@ -41,8 +170,6 @@ function World.Mount(context: Types.PreviewContext, model: Model, framePoints: {
 	viewport.CurrentCamera = camera
 	local points = framePoints or Framing.Points(model)
 	local yaw, pitch, zoom = math.rad(35), math.rad(18), 1
-	local dragging = false
-	local last = Vector2.zero
 	local function fit()
 		local pixels = viewport.AbsoluteSize
 		if pixels.X <= 0 or pixels.Y <= 0 then
@@ -69,30 +196,15 @@ function World.Mount(context: Types.PreviewContext, model: Model, framePoints: {
 		end
 	end)
 	if not context.options.thumbnail then
-		connect(viewport.InputBegan, function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				dragging = true
-				last = Vector2.new(input.Position.X, input.Position.Y)
-			end
+		local drag = World.Drag(viewport, function(delta: Vector2)
+			yaw -= delta.X * 0.01
+			pitch = math.clamp(pitch + delta.Y * 0.01, -1.4, 1.4)
+			fit()
 		end)
-		connect(viewport.InputEnded, function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				dragging = false
-			end
-		end)
-		connect(viewport.MouseLeave, function()
-			dragging = false
-		end)
+		context.onCleanup(drag)
 		connect(viewport.InputChanged, function(input: InputObject)
 			if input.UserInputType == Enum.UserInputType.MouseWheel then
 				zoom = math.clamp(zoom * (0.9 ^ input.Position.Z), 0.25, 5)
-				fit()
-			elseif dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-				local position = Vector2.new(input.Position.X, input.Position.Y)
-				local delta = position - last
-				last = position
-				yaw -= delta.X * 0.01
-				pitch = math.clamp(pitch + delta.Y * 0.01, -1.4, 1.4)
 				fit()
 			end
 		end)
@@ -163,10 +275,20 @@ end
 
 function World.Geometry(context: Types.PreviewContext)
 	local source = context.source
-	if source:IsA("SpecialMesh") and source.Parent then
-		source = source.Parent
+	local clone: Instance? = nil
+	local parent = source.Parent
+	if source:IsA("DataModelMesh") and not (parent and parent:IsA("BasePart")) then
+		-- A mesh modifier with no part of its own is shown on a sample block.
+		local mesh = source:Clone()
+		if mesh then
+			local block = Instance.new("Part")
+			block.Size = Vector3.new(4, 4, 4)
+			mesh.Parent = block
+			clone = block
+		end
+	else
+		clone = (if source:IsA("DataModelMesh") and parent then parent else source):Clone()
 	end
-	local clone = source:Clone()
 	if not clone then
 		error("This instance is not Archivable; enable Archivable to preview it")
 	end

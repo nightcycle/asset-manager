@@ -15,8 +15,9 @@ TEST IN EDIT MODE (no Play button required):
 2. Select an asset in Workspace.AssetGallery; drag/scroll its 3D preview.
 3. Select AssetGallery or a category folder to preview its children; nested
    Folders and Configurations expand recursively, while Models stay intact.
-   Unsupported children are skipped; directly select Fallback_StringValue
-   in PreviewExamples to see its broken-image placeholder.
+   Scripts and remotes are skipped inside containers; select one directly
+   to see its card. Details_PathfindingModifier in PreviewExamples shows
+   the details card used for classes with no visual preview.
 4. Hover the viewer and open the top-right ellipsis menu for automatic page
    limits, autoplay, background, Fit/Fill, and lighting. Pagination appears only when
    more than one page is needed. Switch the Studio theme; adjust Lighting.
@@ -27,9 +28,14 @@ TEST IN EDIT MODE (no Play button required):
    Search and filters include subfolders. In the drawer, choose Category and
    vegetation from the dropdowns. Opening another folder clears the filters.
 7. Select some assets, open Selected instances in the drawer, choose
-   Reviewed = true, apply, and test Studio Undo/Redo. CoreGui is excluded.
+   Reviewed = true, apply, and test Studio Undo/Redo. CoreGui is excluded from Organizer only.
 8. Select items in ReplicatedStorage.PreviewExamples for images, FX,
-   animation, GUI, audio, and unsupported-class handling.
+   animation, GUI, audio, and diagram previews. Value_Bool, Value_Vector3,
+   Value_Color3, and Value_String show their values at a glance;
+   Value_ObjectLink shows its target with a link badge. Lighting_Sky is a
+   look-around sky box (drag to turn, scroll to zoom). Effect_Highlight,
+   Lighting_ColorCorrection, Constraint_Spring, GUI_Gradient, and
+   Audio_Equalizer are drawn as diagrams. Effect_LegacyFire plays as particles.
 9. GUI_Label is hidden and GUI_DisabledScreen is disabled in the source;
    both should appear in the viewer. Compare Fit/Fill on these rectangular UIs.
 10. Select Animation_LocalR15Wave to test the custom solver with a local clip.
@@ -53,12 +59,12 @@ TEST IN EDIT MODE (no Play button required):
     complete page fits without scrolling. Search results also fit their paths.
     Grid cells stay square, with at least four columns, including narrow docks.
     UI Labs includes Explorer fitted pages and Plugin icons stories.
-15. Material_OrganicSphere and Material_RegularCube show native materials on
-    the indicated shapes. SurfaceAppearance_Mesh, Decal_Sparkles, and
-    Texture_TiledMesh use Studio's built-in preview mesh; drag to orbit them.
-16. Fallback_Fire remains visible in Organizer with a broken-image icon.
-    Hidden_NonAssetsOnly and Fallback_StringValue are excluded from Organizer:
-    code, metadata, and empty subfolders do not count as folder assets.
+15. Material_OrganicSphere, Material_RegularCube, SurfaceAppearance_Mesh,
+    Decal_Sparkles, and Texture_TiledMesh all show on the teapot sample mesh;
+    hold the left mouse button and drag to orbit them.
+16. Effect_LegacyFire and the other diagram examples have small previews in
+    Organizer. Hidden_NonAssetsOnly and the Value_ examples are excluded from
+    Organizer: code, values, and empty subfolders do not count as folder assets.
 
 ReplicatedStorage.lib preserves all supplied library assets, names, tags,
 attributes, meshes, and textures. Workspace.AssetGallery contains separate

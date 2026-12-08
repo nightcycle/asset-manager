@@ -9,6 +9,16 @@ local Animation = require(script.Parent.Animation)
 local Audio = require(script.Parent.Audio)
 local Clothing = require(script.Parent.Clothing)
 local Surface = require(script.Parent.Surface)
+local Sketch = require(script.Parent.Sketch)
+local Values = require(script.Parent.Values)
+local Environment = require(script.Parent.Environment)
+local Adornments = require(script.Parent.Adornments)
+local Mechanics = require(script.Parent.Mechanics)
+local Interface = require(script.Parent.Interface)
+local AudioFx = require(script.Parent.AudioFx)
+local Characters = require(script.Parent.Characters)
+local Data = require(script.Parent.Data)
+local Details = require(script.Parent.Details)
 local Registry = {}
 local renderers: { Types.Renderer } = {}
 function Registry.Register(renderer: Types.Renderer, priority: number?)
@@ -33,6 +43,12 @@ function Registry.Resolve(source: Instance): Types.Renderer
 		end
 	end
 	error("Missing fallback renderer")
+end
+-- Whether an instance earns a tile when its container is expanded. Details-only tiles and
+-- direct-only classes such as scripts would bury the assets around them.
+function Registry.Expands(source: Instance): boolean
+	local renderer = Registry.Resolve(source)
+	return renderer.id ~= "fallback" and not renderer.direct
 end
 Registry.Register({
 	id = "animation",
@@ -98,7 +114,7 @@ Registry.Register({
 			or i:IsA("Model")
 			or i:IsA("Accessory")
 			or i:IsA("Tool")
-			or i:IsA("SpecialMesh")
+			or i:IsA("DataModelMesh")
 			or (i:IsA("Folder") and i:FindFirstChildWhichIsA("BasePart", true) ~= nil)
 	end,
 	mount = World.Geometry,
@@ -119,6 +135,47 @@ Registry.Register({
 	end,
 	mount = Audio.Mount,
 })
+Registry.Register(Sketch.Renderer("value", "Value", Values))
+Registry.Register({
+	id = "link",
+	label = "Object reference",
+	supports = function(i)
+		return i:IsA("ObjectValue")
+	end,
+	mount = function(context)
+		Values.Link(context, Registry.Resolve)
+	end,
+})
+Registry.Register({
+	id = "sky",
+	label = "Skybox",
+	supports = function(i)
+		return i:IsA("Sky")
+	end,
+	mount = Environment.MountSky,
+})
+Registry.Register(Sketch.Renderer("environment", "Lighting / post-processing", Environment))
+Registry.Register(Sketch.Renderer("adornment", "Highlight / adornment", Adornments))
+Registry.Register({
+	id = "legacyfx",
+	label = "Legacy FX",
+	supports = Adornments.IsLegacy,
+	mount = Adornments.MountLegacy,
+})
+Registry.Register(Sketch.Renderer("mechanics", "Attachment / constraint", Mechanics))
+Registry.Register(Sketch.Renderer("uimodifier", "UI modifier", Interface))
+Registry.Register(Sketch.Renderer("audiofx", "Audio effect", AudioFx))
+Registry.Register(Sketch.Renderer("character", "Character data", Characters))
+Registry.Register({
+	id = "avatar",
+	label = "Avatar description",
+	supports = function(i)
+		return i:IsA("HumanoidDescription")
+	end,
+	mount = Characters.MountDescription,
+})
+Registry.Register(Sketch.Renderer("data", "Data", Data))
+Registry.Register(Sketch.Renderer("code", "Code / signal", Data.Direct, true))
 Registry.Register({
 	id = "fallback",
 	label = "Instance details",
@@ -126,7 +183,7 @@ Registry.Register({
 		return true
 	end,
 	mount = function(context)
-		context.report("No preview available for " .. context.source.ClassName)
+		Sketch.Mount(context, Details.Plan(context.source))
 	end,
 })
 return Registry

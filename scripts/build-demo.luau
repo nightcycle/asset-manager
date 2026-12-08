@@ -317,15 +317,37 @@ local texture = Instance.new("Texture")
 texture.Name, texture.Texture = "Texture_TiledMesh", appearance.ColorMap
 texture.StudsPerTileU, texture.StudsPerTileV = 1, 1
 example(texture, "Image")
-local fallback = Instance.new("StringValue")
-fallback.Name = "Fallback_StringValue"
-example(fallback, "Other")
-local unsupported = Instance.new("Fire")
-unsupported.Name = "Fallback_Fire"
-example(unsupported, "Other")
+-- Diagram previews: instances with no geometry of their own.
+local function diagram(className: string, name: string, tag: string): any
+	local instance = Instance.new(className)
+	instance.Name = name
+	return example(instance, tag)
+end
+diagram("StringValue", "Value_String", "Other").Value = "Welcome back. The shop restocks at noon."
+diagram("BoolValue", "Value_Bool", "Other").Value = true
+diagram("Vector3Value", "Value_Vector3", "Other").Value = Vector3.new(3, 4, -2)
+diagram("Color3Value", "Value_Color3", "Other").Value = Color3.fromRGB(255, 128, 0)
+diagram("ObjectValue", "Value_ObjectLink", "Other").Value = image
+diagram("Fire", "Effect_LegacyFire", "FX")
+diagram("Sky", "Lighting_Sky", "Other")
+local correction = diagram("ColorCorrectionEffect", "Lighting_ColorCorrection", "Other")
+correction.Saturation, correction.Contrast, correction.TintColor = -0.6, 0.3, Color3.fromRGB(255, 220, 190)
+local highlight = diagram("Highlight", "Effect_Highlight", "Other")
+highlight.FillColor, highlight.FillTransparency = Color3.fromRGB(255, 80, 80), 0.5
+local spring = diagram("SpringConstraint", "Constraint_Spring", "Other")
+spring.Coils, spring.Radius = 6, 0.6
+local gradient = diagram("UIGradient", "GUI_Gradient", "GUI")
+gradient.Color = roblox.ColorSequence.new(Color3.fromRGB(255, 80, 120), Color3.fromRGB(80, 120, 255))
+gradient.Rotation = 45
+local equalizer = diagram("EqualizerSoundEffect", "Audio_Equalizer", "Audio")
+equalizer.LowGain, equalizer.MidGain, equalizer.HighGain = 6, -10, 3
+-- No visual preview exists for this class, so it shows the details card.
+local details = diagram("PathfindingModifier", "Details_PathfindingModifier", "Other")
+details:AddTag("Hazard")
+details:SetAttribute("Damage", 12)
 local nonAssets = Instance.new("Configuration")
 nonAssets.Name = "Hidden_NonAssetsOnly"
-for _, class in { "ModuleScript", "StringValue", "Folder" } do
+for _, class in { "ModuleScript", "RemoteEvent", "Folder" } do
 	local child = Instance.new(class)
 	child.Parent = nonAssets
 end
@@ -340,7 +362,7 @@ local descriptions: { [string]: string } = {
 	Animation = "An animation clip or pose for an R15 rig or bone stand-in",
 	Audio = "A sound asset",
 	GUI = "A user interface asset",
-	Other = "An instance used to test fallback previews",
+	Other = "A value, setting, or constraint shown as a diagram or details card",
 }
 for name, description in descriptions do
 	table.insert(tags, { name = name, description = description })

@@ -26,8 +26,8 @@ return Story.Create("Previewer", {
 		return instance
 	end, {})
 	local unsupported = React.useMemo(function()
-		local value = Instance.new("StringValue")
-		value.Name, value.Parent = "Metadata (direct selection only)", configuration
+		local value = Instance.new("RemoteEvent")
+		value.Name, value.Parent = "Remote (direct selection only)", configuration
 		return value
 	end, {})
 	local selection: { Instance } = if props.controls.EmptySelection == true

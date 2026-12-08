@@ -24,6 +24,9 @@ function Playback.HasControls(source: Instance): boolean
 		or source:IsA("ParticleEmitter")
 		or source:IsA("Beam")
 		or source:IsA("Trail")
+		or source:IsA("Fire")
+		or source:IsA("Smoke")
+		or source:IsA("Sparkles")
 		or source:GetAttribute("Preview_FlipbookColumns") ~= nil
 end
 return Playback

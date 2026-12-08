@@ -73,6 +73,7 @@ local function new(className: string): any
 			end
 		end
 	end
+	properties.SetAttribute = function() end
 	properties.SetActive = function(_, value)
 		assert(not properties.destroyed, "SetActive called on a destroyed toolbar button")
 		properties.active = value

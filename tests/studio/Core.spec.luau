@@ -108,7 +108,8 @@ return function(): number
 	nestedPart.Parent = nil
 	expanded = PreviewSelection.Expand({ container, added })
 	check(#expanded == 2 and expanded[1] == model and expanded[2] == added, "Removed child or overlap persisted")
-	local metadata, scriptAsset = Instance.new("StringValue"), Instance.new("ModuleScript")
+	-- A class with only a details card, and code: neither earns a tile by expansion.
+	local metadata, scriptAsset = Instance.new("PathfindingModifier"), Instance.new("ModuleScript")
 	metadata.Parent, scriptAsset.Parent = configuration, empty
 	expanded = PreviewSelection.Expand({ container })
 	check(
@@ -135,7 +136,7 @@ return function(): number
 		)
 	end
 	local unsupportedOnly = Instance.new("Configuration")
-	local value = Instance.new("NumberValue")
+	local value = Instance.new("RemoteEvent")
 	value.Parent = unsupportedOnly
 	expanded, containers = PreviewSelection.Expand({ unsupportedOnly })
 	check(
@@ -279,6 +280,14 @@ return function(): number
 		Sound = "sound",
 		TextLabel = "gui",
 		Configuration = "fallback",
+		BoolValue = "value",
+		ObjectValue = "link",
+		Sky = "sky",
+		Highlight = "adornment",
+		Fire = "legacyfx",
+		SpringConstraint = "mechanics",
+		UIGradient = "uimodifier",
+		ModuleScript = "code",
 	}
 	for class, renderer in classes do
 		local instance = Instance.new(class)
